@@ -732,6 +732,86 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 @media (max-width: 600px) { .task:not(.is-min) { display: none; } }
 .sm-sep { height: 1px; margin: .35rem .4rem; background: var(--silver-3); opacity: .6; }
 
+/* ===== Solitaire ===== */
+.sol {
+  position: fixed; z-index: 8000; left: 0; top: 56px;
+  width: min(640px, calc(100vw - 16px)); max-height: calc(100vh - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: linear-gradient(180deg, var(--silver-1), var(--silver-2));
+  border: 2px solid #fff; border-radius: 12px 12px 8px 8px; color: var(--ink);
+  box-shadow: 0 0 0 1px var(--silver-3), 6px 8px 0 var(--win-shadow), 0 16px 34px rgba(0,0,0,.4);
+}
+.sol[hidden] { display: none; }
+.sol .titlebar { cursor: grab; user-select: none; -webkit-user-select: none; }
+.sol.is-dragging .titlebar { cursor: grabbing; }
+.sol-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--silver-3); }
+.sol-btn {
+  font: inherit; font-size: 12px; font-weight: bold; padding: 4px 11px; color: var(--ink); cursor: pointer;
+  border: 1px solid #6c7f9c; border-radius: 8px; background: linear-gradient(180deg, #fff, #c9d6e8);
+  box-shadow: 0 1px 2px rgba(0,0,0,.2);
+}
+.sol-btn:hover { filter: brightness(1.05); }
+.sol-btn:disabled { opacity: .45; cursor: default; }
+.sol-btn[hidden] { display: none; }
+.sol-btn:focus-visible { outline: 2px dashed var(--pink-deep); outline-offset: 2px; }
+.sol-msg { flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 24px; padding: 2px 9px; font-size: 12px; font-weight: bold; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 9px; color: #5a1030; background: linear-gradient(180deg, #ffe3ef, #ffc2da); border: 1px solid #e07aa6; }
+.sol-msg[hidden] { display: block; visibility: hidden; } /* keeps its space, so the window never changes size */
+.sol-msg.is-hint { color: #2a3a00; background: linear-gradient(180deg, #fffbd0, #fff08a); border-color: #d9c43a; }
+.sol-card.is-hint, .sol-pile.is-hint { animation: sol-glow .9s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #ffe14d, 0 0 16px 6px rgba(255, 225, 77, .95); z-index: 70; }
+.sol-card.is-hint-dest, .sol-pile.is-hint-dest { animation: sol-glow .9s ease-in-out infinite alternate; box-shadow: 0 0 0 3px #7df3ff, 0 0 16px 6px rgba(125, 243, 255, .95); z-index: 70; }
+@keyframes sol-glow { from { filter: brightness(1); } to { filter: brightness(1.18); } }
+.sol-stat { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sol-board {
+  --cw: 80px; --gap: 8px;
+  position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 10px;
+  background: radial-gradient(ellipse at 50% 20%, #1b9a63, #0b6b45 70%);
+  box-shadow: inset 0 0 18px rgba(0,0,0,.45);
+}
+.sol-top, .sol-tab { display: grid; grid-template-columns: repeat(7, var(--cw)); gap: var(--gap); }
+.sol-top { margin-bottom: calc(var(--gap) * 1.6); }
+.sol-pile { position: relative; width: var(--cw); height: calc(var(--cw) * 1.4); border-radius: 6px; border: 2px dashed rgba(255,255,255,.28); }
+.sol-pile.is-found::after, .sol-pile.is-stock::after {
+  content: attr(data-mark); position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: calc(var(--cw) * .5); color: rgba(255,255,255,.28); pointer-events: none;
+}
+.sol-pile.is-stock { cursor: pointer; }
+.sol-pile.is-gap { visibility: hidden; }
+.sol-pile.is-tab { height: auto; min-height: calc(var(--cw) * 1.4); }
+.sol-card {
+  position: absolute; left: -2px; top: 0; width: var(--cw); height: calc(var(--cw) * 1.4);
+  border-radius: 6px; font-size: calc(var(--cw) * .25); line-height: 1; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(180deg, #fff, #eef2f8); border: 1px solid #7e8da4; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+}
+.sol-card.is-up { cursor: grab; }
+.sol-grabbing, .sol-grabbing * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.sol-card.is-red { color: #c4163f; }
+.sol-card.is-blk { color: #1b2a4a; }
+.sol-card.is-down {
+  border: 2px solid #fff;
+  background: repeating-linear-gradient(45deg, var(--tb2) 0 5px, var(--tb1) 5px 10px);
+}
+.sol-card.is-lift { visibility: hidden; }
+.sol-card .tl, .sol-card .br { position: absolute; font-weight: bold; text-align: center; line-height: 1.05; }
+.sol-card .tl { left: .25em; top: .2em; }
+.sol-card .br { right: .25em; bottom: .2em; transform: rotate(180deg); }
+.sol-card .mid { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.2em; opacity: .9; }
+/* Pintas court cards (J / Q / K) */
+.sol-card { isolation: isolate; }
+.sol-card.is-court .tl, .sol-card.is-court .br { z-index: 2; }
+.sol-card.is-court .mid { inset: 3% 18%; display: block; opacity: 1; }
+.sol-card.is-court .mid svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.sol-count { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; font-size: 11px; font-weight: bold; color: #fff; background: rgba(0,0,0,.55); border-radius: 8px; z-index: 60; pointer-events: none; }
+.sol-drag { position: fixed; left: 0; top: 0; z-index: 9000; pointer-events: none; }
+.sol-drag .sol-card { box-shadow: 0 6px 14px rgba(0,0,0,.5); }
+.sol-won {
+  position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem;
+  text-align: center; background: rgba(8, 40, 28, .82); color: #fff; font-size: 18px; font-weight: bold;
+}
+.sol-won[hidden] { display: none; }
+.sol-won .big { font-size: 34px; animation: sol-bounce 1s ease-in-out infinite; }
+@keyframes sol-bounce { 50% { transform: translateY(-10px) scale(1.06); } }
+@media (max-width: 760px) { .sol-msg { order: 10; flex: 1 0 100%; } .sol { left: 8px !important; right: 8px; top: 8px !important; width: auto; } .sol .titlebar { cursor: default; } }
+
 /* ===== Pintas photo of the hour ===== */
 .photo-frame[hidden] { display: none; }
 .photo-frame {
@@ -1019,7 +1099,25 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     <p class="construction">🚧 This site is always under construction 🚧</p>
   </footer>
 
-  <nav class="taskbar" id="taskbar" aria-label="Taskbar">
+  <!-- Solitaire window (opened from the Start menu) -->
+<div class="sol" id="solitaire" role="dialog" aria-label="Solitaire" hidden>
+  <div class="titlebar" id="solBar"><span>solitaire.exe</span><span class="wbtns"><button type="button" class="wb" id="solMin" aria-label="Minimize Solitaire" title="Minimize">_</button><button type="button" class="wb wb-close" id="solClose" aria-label="Close Solitaire" title="Close">×</button></span></div>
+  <div class="sol-tools">
+    <button type="button" class="sol-btn" id="solNew">New game</button>
+    <button type="button" class="sol-btn" id="solUndo" disabled>&#8630; Undo</button>
+    <button type="button" class="sol-btn" id="solHint" title="Show the next recommended move">&#128161; Hint</button>
+    <span class="sol-msg" id="solMsg" role="status" hidden></span>
+    <button type="button" class="sol-btn" id="solAuto" hidden>Auto finish &#10047;</button>
+    <span class="sol-stat" id="solStat" role="status" aria-live="off">Moves 0 &middot; 0:00</span>
+  </div>
+  <div class="sol-board" id="solBoard">
+    <div class="sol-top" id="solTop"></div>
+    <div class="sol-tab" id="solTab"></div>
+    <div class="sol-won" id="solWon" hidden><div class="big">&#9829; You won! &#9829;</div><div id="solWonText">Pintas is very proud of you.</div><button type="button" class="sol-btn" id="solAgain">Play again</button></div>
+  </div>
+</div>
+
+<nav class="taskbar" id="taskbar" aria-label="Taskbar">
     <button type="button" class="bubble-btn start-btn" id="startBtn" aria-haspopup="true" aria-expanded="false" aria-controls="startMenu">★ start</button>
     <div class="tasks" id="tasks" role="toolbar" aria-label="Open windows"></div>
     <button type="button" class="bin" id="binBtn" aria-haspopup="true" aria-expanded="false" aria-controls="binMenu" title="Recycle Bin" aria-label="Recycle Bin, empty"><span class="bin-ico" aria-hidden="true">&#128465;&#65039;</span><span class="bin-count" id="binCount" hidden>0</span></button>
@@ -1405,6 +1503,570 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   });
 })();
 
+// Solitaire (Klondike, draw 1), opened from the Start menu
+(function () {
+  var win = document.getElementById("solitaire");
+  var board = document.getElementById("solBoard");
+  var topRow = document.getElementById("solTop");
+  var tabRow = document.getElementById("solTab");
+  var bar = document.getElementById("solBar");
+  var statEl = document.getElementById("solStat");
+  var btnNew = document.getElementById("solNew"), btnUndo = document.getElementById("solUndo"), btnAuto = document.getElementById("solAuto");
+  var wonEl = document.getElementById("solWon"), wonText = document.getElementById("solWonText"), btnAgain = document.getElementById("solAgain");
+  var msgEl = document.getElementById("solMsg");
+  var tasksEl = document.getElementById("tasks");
+  if (!msgEl || !win || !board || !topRow || !tabRow || !bar) return;
+
+  var SUITS = ["♠", "♥", "♦", "♣"], SUIT_NAMES = ["spades", "hearts", "diamonds", "clubs"];
+  var RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+  var RANK_NAMES = ["Ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King"];
+  var red = function (s) { return s === 1 || s === 2; };
+
+  var st, history = [], moves = 0, won = false, autoOn = false;
+  var elapsed = 0, startedAt = null, timerId = null, started = false;
+  var cw = 80, gap = 8, task = null, placed = false, zSol = 8000;
+  var piles = { stock: null, waste: null, found: [], tab: [] };
+
+  // ---------- game logic ----------
+  // ---------- deal guarantee: only deals that can be won are dealt (checked by a small solver) ----------
+  function solve(init, budget, deadline) { // returns the list of moves of a win, or null
+    var nodes = 0, seen = new Set(), found = false, over = false, path = [], sol = null;
+    var suitOf = function (c) { return (c / 13) | 0; }, rankOf = function (c) { return (c % 13) + 1; };
+    var redOf = function (c) { var s = suitOf(c); return s === 1 || s === 2; };
+    function clone(s) { return { tab: s.tab.map(function (p) { return p.slice(); }), dn: s.dn.slice(), stock: s.stock.slice(), waste: s.waste.slice(), f: s.f.slice() }; }
+    function key(s) { return s.tab.map(function (p, i) { return s.dn[i] + ":" + p.join(","); }).join("|") + "#" + s.stock.join(",") + "#" + s.waste.join(",") + "#" + s.f.join(","); }
+    function top(p, dn) { return p.length > dn ? p[p.length - 1] : -1; }
+    function safe(s, c) {
+      var r = rankOf(c);
+      if (s.f[suitOf(c)] + 1 !== r) return false;
+      if (r <= 2) return true;
+      var red = redOf(c), a = red ? 0 : 1, b = red ? 3 : 2; // opposite colour suits
+      var o1 = red ? s.f[0] : s.f[1], o2 = red ? s.f[3] : s.f[2];
+      return Math.min(o1, o2) >= r - 1;
+    }
+    function autoSafe(s) { // always-good foundation moves, no branching
+      var moved = true;
+      while (moved) {
+        moved = false;
+        for (var i = 0; i < 7; i++) {
+          var c = top(s.tab[i], s.dn[i]);
+          if (c >= 0 && safe(s, c)) { s.tab[i].pop(); s.f[suitOf(c)]++; if (s.tab[i].length && s.dn[i] === s.tab[i].length) s.dn[i]--; moved = true; }
+        }
+        if (s.waste.length && safe(s, s.waste[s.waste.length - 1])) { var w = s.waste.pop(); s.f[suitOf(w)]++; moved = true; }
+      }
+    }
+    function won(s) { return s.f[0] + s.f[1] + s.f[2] + s.f[3] === 52; }
+    function frees(s, i, k, j) { // does moving the run from column i (starting at k) onto column j uncover a card that can then move on?
+      if (k === 0) return false;
+      var e = s.tab[i][k - 1], er = rankOf(e), ec = redOf(e), run = s.tab[i], last = run[run.length - 1], m, t2;
+      if (s.f[suitOf(e)] + 1 === er) return true;
+      for (m = 0; m < 7; m++) {
+        if (m === i) continue;
+        t2 = m === j ? last : top(s.tab[m], s.dn[m]);
+        if (t2 >= 0 && rankOf(t2) === er + 1 && redOf(t2) !== ec) return true;
+      }
+      return false;
+    }
+    function gen(s) {
+      var out = [], i, j, k, c, t;
+      // 1. foundation moves
+      for (i = 0; i < 7; i++) { c = top(s.tab[i], s.dn[i]); if (c >= 0 && s.f[suitOf(c)] + 1 === rankOf(c)) out.push({ t: "tf", i: i }); }
+      if (s.waste.length) { c = s.waste[s.waste.length - 1]; if (s.f[suitOf(c)] + 1 === rankOf(c)) out.push({ t: "wf" }); }
+      // 2. tableau moves that reveal a face-down card or empty a column
+      for (i = 0; i < 7; i++) {
+        var p = s.tab[i];
+        for (k = s.dn[i]; k < p.length; k++) {
+          c = p[k];
+          var emptyTT = false;
+          for (j = 0; j < 7; j++) {
+            if (j === i) continue;
+            t = top(s.tab[j], s.dn[j]);
+            var ok;
+            if (s.tab[j].length === 0) { ok = rankOf(c) === 13 && k > 0 && !emptyTT; if (ok) emptyTT = true; }
+            else ok = t >= 0 && rankOf(t) === rankOf(c) + 1 && redOf(t) !== redOf(c);
+            if (!ok) continue;
+            var useful = (k === s.dn[i] && s.dn[i] > 0) || (k === 0 && s.tab[j].length > 0);
+            if (!useful && !frees(s, i, k, j)) continue; // pointless shuffles are never part of a plan
+            out.push({ t: "tt", i: i, k: k, j: j, u: useful ? 0 : 3 });
+          }
+        }
+      }
+      // 3. play any card of the stock/waste ring (draw until it shows up, then play it)
+      var D = s.stock.slice().reverse().concat(s.waste), seenC = {};
+      for (var m = 0; m < D.length; m++) {
+        c = D[m];
+        var isTop = s.waste.length && m === D.length - 1, steps = isTop ? 0 : m + 1;
+        if (isTop) steps = 0; else if (m >= s.stock.length) steps = -1; // behind a recycle: handled by simulation below
+        if (seenC[c]) continue; seenC[c] = 1;
+        if (s.f[suitOf(c)] + 1 === rankOf(c)) out.push({ t: "cf", c: c, u: isTop ? 0 : 2 });
+        var emptyDone = false;
+        for (j = 0; j < 7; j++) {
+          t = top(s.tab[j], s.dn[j]);
+          if (s.tab[j].length === 0) { if (emptyDone || rankOf(c) !== 13) continue; emptyDone = true; out.push({ t: "ct", c: c, j: j, u: isTop ? 1 : 2 }); continue; } // empty columns are interchangeable
+          if (t >= 0 && rankOf(t) === rankOf(c) + 1 && redOf(t) !== redOf(c)) out.push({ t: "ct", c: c, j: j, u: isTop ? 1 : 2 });
+        }
+      }
+      out.sort(function (a, b) { return (a.u || 0) - (b.u || 0); });
+      return out;
+    }
+    function apply(s, m) {
+      var n = clone(s), c, run;
+      if (m.t === "tf") { c = n.tab[m.i].pop(); n.f[suitOf(c)]++; if (n.tab[m.i].length && n.dn[m.i] === n.tab[m.i].length) n.dn[m.i]--; }
+      else if (m.t === "cf" || m.t === "ct") {
+        var guard = 0;
+        while (n.waste[n.waste.length - 1] !== m.c && guard++ < 60) { if (n.stock.length) n.waste.push(n.stock.pop()); else { n.stock = n.waste.reverse(); n.waste = []; } }
+        c = n.waste.pop();
+        if (m.t === "cf") n.f[suitOf(c)]++; else n.tab[m.j].push(c);
+      }
+      else if (m.t === "tt") { run = n.tab[m.i].splice(m.k); n.tab[m.j] = n.tab[m.j].concat(run); if (n.tab[m.i].length && n.dn[m.i] === n.tab[m.i].length) n.dn[m.i]--; }
+      autoSafe(n);
+      return n;
+    }
+    function dfs(s) {
+      if (found || over) return;
+      if (won(s)) { found = true; sol = path.slice(); return; }
+      if (++nodes > budget || ((nodes & 255) === 0 && Date.now() > deadline)) { over = true; return; }
+      var k = key(s);
+      if (seen.has(k)) return;
+      seen.add(k);
+      var ms = gen(s);
+      for (var i = 0; i < ms.length && !found && !over; i++) { path.push(ms[i]); dfs(apply(s, ms[i])); if (!found) path.pop(); }
+    }
+    var s0 = clone(init); autoSafe(s0); dfs(s0);
+    return found ? sol : null;
+  }
+  function shuffled() {
+    var deck = []; for (var i = 0; i < 52; i++) deck.push(i);
+    for (i = deck.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+    return deck;
+  }
+  function layout(deck) { // same layout the game uses: 7 columns of 1..7 cards, the rest is the stock
+    var d = deck.slice(), tab = [], dn = [];
+    for (var p = 0; p < 7; p++) { tab.push([]); for (var k = 0; k <= p; k++) tab[p].push(d.pop()); dn.push(p); }
+    return { tab: tab, dn: dn, stock: d, waste: [], f: [0, 0, 0, 0] };
+  }
+  function deal() {
+    var deck = shuffled(), t0 = Date.now(), tries = 0;
+    try { while (tries < 40 && Date.now() - t0 < 900) { tries++; if (solve(layout(deck), 30000, t0 + 900)) break; deck = shuffled(); } } catch (err) {}
+    var d = deck.slice();
+    st = { stock: [], waste: [], found: [[], [], [], []], tab: [[], [], [], [], [], [], []] };
+    for (var p = 0; p < 7; p++) for (var k = 0; k <= p; k++) { var id = d.pop(); st.tab[p].push({ s: (id / 13) | 0, r: (id % 13) + 1, up: k === p }); }
+    st.stock = d.map(function (id) { return { s: (id / 13) | 0, r: (id % 13) + 1, up: false }; });
+  }
+  function newGame() {
+    deal(); history = []; moves = 0; won = false; autoOn = false;
+    elapsed = 0; startedAt = null; started = false; stopTimer();
+    wonEl.hidden = true;
+    render();
+  }
+  function snap() { history.push(JSON.stringify({ st: st, moves: moves })); if (history.length > 300) history.shift(); }
+  function undo() {
+    if (!history.length || won || autoOn) return;
+    var o = JSON.parse(history.pop()); st = o.st; moves = o.moves;
+    render();
+  }
+  function cardsFrom(src) {
+    if (src.kind === "tab") return st.tab[src.i].slice(src.idx);
+    if (src.kind === "waste") return st.waste.slice(-1);
+    return st.found[src.i].slice(-1);
+  }
+  function canFound(c) { return st.found[c.s].length + 1 === c.r; }
+  function canTab(cards, j) {
+    var c = cards[0], pile = st.tab[j];
+    if (!pile.length) return c.r === 13;
+    var top = pile[pile.length - 1];
+    return top.up && top.r === c.r + 1 && red(top.s) !== red(c.s);
+  }
+  function legal(src, tgt, cards) {
+    if (tgt.kind === "found") return cards.length === 1 && canFound(cards[0]) && cards[0].s === tgt.i;
+    if (src.kind === "tab" && src.i === tgt.i) return false;
+    return canTab(cards, tgt.i);
+  }
+  function doMove(src, tgt) {
+    var cards = cardsFrom(src);
+    snap();
+    if (src.kind === "tab") { st.tab[src.i].length = src.idx; var p = st.tab[src.i]; if (p.length && !p[p.length - 1].up) p[p.length - 1].up = true; }
+    else if (src.kind === "waste") st.waste.pop();
+    else st.found[src.i].pop();
+    if (tgt.kind === "found") st.found[tgt.i].push(cards[0]);
+    else cards.forEach(function (c) { st.tab[tgt.i].push(c); });
+    moves++; startTimer(); render(); checkWin();
+  }
+  function draw() {
+    if (won || autoOn) return;
+    if (st.stock.length) { snap(); var c = st.stock.pop(); c.up = true; st.waste.push(c); moves++; startTimer(); }
+    else if (st.waste.length) { snap(); st.stock = st.waste.reverse(); st.stock.forEach(function (c) { c.up = false; }); st.waste = []; moves++; startTimer(); }
+    render();
+  }
+  function toFoundation(src) { // double-click a card: send it to its foundation if it fits (a single click never moves anything)
+    var cards = cardsFrom(src);
+    if (cards.length === 1 && src.kind !== "found" && canFound(cards[0])) { doMove(src, { kind: "found", i: cards[0].s }); return true; }
+    return false;
+  }
+  function checkWin() {
+    var n = st.found[0].length + st.found[1].length + st.found[2].length + st.found[3].length;
+    if (n === 52 && !won) {
+      won = true; autoOn = false; pauseTimer(); stopTimer();
+      wonText.textContent = "Pintas is very proud of you. " + moves + " moves, " + fmt(elapsed) + ".";
+      wonEl.hidden = false; updateStat(); updateAuto();
+    } else updateAuto();
+  }
+  function canAuto() {
+    if (won || st.stock.length || st.waste.length) return false;
+    if (!st.tab.every(function (p) { return p.every(function (c) { return c.up; }); })) return false;
+    return st.tab.some(function (p) { return p.length && canFound(p[p.length - 1]); }); // only offer it when it can actually start
+  }
+  function hasUsefulMove() {
+    var i, j, k, c, p;
+    var ring = st.stock.concat(st.waste);
+    for (i = 0; i < ring.length; i++) { c = ring[i]; if (canFound(c)) return true; for (j = 0; j < 7; j++) if (canTab([c], j)) return true; }
+    for (i = 0; i < 7; i++) {
+      p = st.tab[i];
+      if (!p.length) continue;
+      if (p[p.length - 1].up && canFound(p[p.length - 1])) return true;
+      var first = 0; while (first < p.length && !p[first].up) first++;
+      for (k = first; k < p.length; k++) {
+        for (j = 0; j < 7; j++) {
+          if (j === i || !canTab(p.slice(k), j)) continue;
+          if (k === first && first > 0) return true;                  // uncovers a face-down card
+          if (k === 0 && st.tab[j].length) return true;               // empties a column
+        }
+      }
+    }
+    return false;
+  }
+  // ---------- hint: the solver finds a way to win from here; its first step is the recommendation ----------
+  var cardName = function (c) { return RANKS[c.r - 1] + SUITS[c.s]; };
+  function toSolver() {
+    var id = function (c) { return c.s * 13 + c.r - 1; }, tab = [], dn = [];
+    st.tab.forEach(function (p) { tab.push(p.map(id)); var d = 0; while (d < p.length && !p[d].up) d++; dn.push(d); });
+    return { tab: tab, dn: dn, stock: st.stock.map(id), waste: st.waste.map(id), f: st.found.map(function (f) { return f.length; }) };
+  }
+  function topOf(i) { var p = st.tab[i]; return p.length ? p[p.length - 1] : null; }
+  function mkTab(i, k, j) { var c = st.tab[i][k]; return { src: { kind: "tab", i: i, idx: k }, dest: { kind: "tab", i: j }, text: "move the " + cardName(c) + (st.tab[j].length ? " onto the " + cardName(topOf(j)) : " to the empty column") }; }
+  function mkFound(src, c) { return { src: src, dest: { kind: "found", i: c.s }, text: "move the " + cardName(c) + " up to its foundation" }; }
+  function mkWaste(c, j) { var w = { kind: "waste", i: 0, idx: st.waste.length - 1 }; return j == null ? mkFound(w, c) : { src: w, dest: { kind: "tab", i: j }, text: "move the " + cardName(c) + (st.tab[j].length ? " onto the " + cardName(topOf(j)) : " to the empty column") }; }
+  function mkDraw() { return { src: { kind: "stock" }, dest: null, text: st.stock.length ? "draw a card from the deck" : "turn the deck over" }; }
+  function findHint() {
+    var i, j, k, c, p, wt = st.waste.length ? st.waste[st.waste.length - 1] : null;
+    // 1) an obviously good foundation move
+    var safe = function (c) { if (!canFound(c)) return false; if (c.r <= 2) return true; var o = red(c.s) ? [0, 3] : [1, 2]; return Math.min(st.found[o[0]].length, st.found[o[1]].length) >= c.r - 1; };
+    for (i = 0; i < 7; i++) { c = topOf(i); if (c && c.up && safe(c)) return mkFound({ kind: "tab", i: i, idx: st.tab[i].length - 1 }, c); }
+    if (wt && safe(wt)) return mkWaste(wt, null);
+    // 2) the first step of a winning line
+    var path = null;
+    try { path = solve(toSolver(), 120000, Date.now() + 1500); } catch (err) {}
+    if (path && path.length) {
+      var m = path[0];
+      if (m.t === "tf") return mkFound({ kind: "tab", i: m.i, idx: st.tab[m.i].length - 1 }, topOf(m.i));
+      if (m.t === "tt") return mkTab(m.i, m.k, m.j);
+      var card = { s: (m.c / 13) | 0, r: (m.c % 13) + 1 };
+      if (wt && wt.s === card.s && wt.r === card.r) return mkWaste(wt, m.t === "cf" ? null : m.j);
+      return mkDraw();
+    }
+    // 3) no winning line left (an earlier move closed it): fall back to any move that makes progress
+    for (i = 0; i < 7; i++) { c = topOf(i); if (c && c.up && canFound(c)) return mkFound({ kind: "tab", i: i, idx: st.tab[i].length - 1 }, c); }
+    if (wt && canFound(wt)) return mkWaste(wt, null);
+    for (i = 0; i < 7; i++) {
+      p = st.tab[i]; if (!p.length) continue;
+      var first = 0; while (first < p.length && !p[first].up) first++;
+      for (k = first; k < p.length; k++) for (j = 0; j < 7; j++) {
+        if (j === i || !canTab(p.slice(k), j)) continue;
+        if ((k === first && first > 0) || (k === 0 && st.tab[j].length)) return mkTab(i, k, j);
+      }
+    }
+    if (wt) for (j = 0; j < 7; j++) if (canTab([wt], j)) return mkWaste(wt, j);
+    var ring = st.stock.concat(st.waste);
+    for (i = 0; i < ring.length; i++) { c = ring[i]; var playable = canFound(c); for (j = 0; j < 7 && !playable; j++) playable = canTab([c], j); if (playable) return mkDraw(); }
+    return null;
+  }
+  function setMsg(text, kind) { msgEl.textContent = text; msgEl.title = text; msgEl.className = "sol-msg" + (kind === "hint" ? " is-hint" : ""); msgEl.hidden = false; }
+  function showHint() {
+    if (won || autoOn || (drag && drag.on) || win.hidden) return;
+    render(); // clears any earlier glow
+    var hnt = findHint();
+    if (!hnt) { setMsg("No good moves. Try Undo or New game.", "warn"); return; }
+    var src = hnt.src, d = hnt.dest, els = [];
+    if (src.kind === "stock") els.push(piles.stock);
+    else if (src.kind === "waste") els.push(piles.waste.querySelector(".sol-card"));
+    else if (src.kind === "tab") Array.prototype.slice.call(piles.tab[src.i].children).forEach(function (x, n) { if (n >= src.idx && x.classList.contains("sol-card")) els.push(x); });
+    els.forEach(function (x) { if (x) x.classList.add("is-hint"); });
+    if (d) {
+      var tgt = d.kind === "found" ? piles.found[d.i] : piles.tab[d.i];
+      var last = tgt.querySelector(".sol-card:last-child");
+      (d.kind === "tab" && last ? last : tgt).classList.add("is-hint-dest");
+    }
+    setMsg("Hint: " + hnt.text, "hint");
+  }
+  function updateStuck() {
+    var stuck = !won && !autoOn && moves > 0 && !hasUsefulMove();
+    if (stuck) setMsg("Stuck? Try Undo or New game.", "warn"); else msgEl.hidden = true;
+  }
+  function updateAuto() { btnAuto.hidden = !canAuto() || autoOn; }
+  function autoFinish() {
+    if (!canAuto() || autoOn) return;
+    autoOn = true; btnAuto.hidden = true;
+    (function step() {
+      if (won || !autoOn) { autoOn = false; return; }
+      for (var j = 0; j < 7; j++) {
+        var p = st.tab[j], c = p[p.length - 1];
+        if (c && canFound(c)) { doMove({ kind: "tab", i: j, idx: p.length - 1 }, { kind: "found", i: c.s }); setTimeout(step, 90); return; }
+      }
+      autoOn = false;
+    })();
+  }
+
+  // ---------- timer ----------
+  function fmt(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2); }
+  function nowElapsed() { return elapsed + (startedAt ? (Date.now() - startedAt) / 1000 : 0); }
+  function updateStat() { statEl.textContent = "Moves " + moves + " · " + fmt(nowElapsed()); btnUndo.disabled = !history.length || won || autoOn; }
+  function startTimer() { if (started || won) return; started = true; resumeTimer(); }
+  function resumeTimer() { if (!started || won || startedAt || win.hidden) return; startedAt = Date.now(); timerId = setInterval(updateStat, 1000); }
+  function pauseTimer() { if (startedAt) { elapsed += (Date.now() - startedAt) / 1000; startedAt = null; } if (timerId) { clearInterval(timerId); timerId = null; } }
+  function stopTimer() { pauseTimer(); }
+
+  // ---------- drawing ----------
+  function el(cls, tag) { var e = document.createElement(tag || "div"); e.className = cls; return e; }
+  function buildBoard() {
+    var i, p;
+    topRow.textContent = ""; tabRow.textContent = "";
+    p = el("sol-pile is-stock"); p.dataset.kind = "stock"; p.dataset.mark = "↻"; p.setAttribute("role", "button"); p.tabIndex = 0; p.setAttribute("aria-label", "Stock pile: draw a card");
+    p.addEventListener("click", draw);
+    p.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); draw(); } });
+    piles.stock = p; topRow.appendChild(p);
+    p = el("sol-pile"); p.dataset.kind = "waste"; piles.waste = p; topRow.appendChild(p);
+    topRow.appendChild(el("sol-pile is-gap"));
+    piles.found = [];
+    for (i = 0; i < 4; i++) { p = el("sol-pile is-found"); p.dataset.kind = "found"; p.dataset.i = i; p.dataset.mark = SUITS[i]; piles.found.push(p); topRow.appendChild(p); }
+    piles.tab = [];
+    for (i = 0; i < 7; i++) { p = el("sol-pile is-tab"); p.dataset.kind = "tab"; p.dataset.i = i; piles.tab.push(p); tabRow.appendChild(p); }
+  }
+  // Pintas as the J / Q / K: classic two-way court card with her (cut-out) face
+  var PINTAS_HEAD = "data:image/webp;base64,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";
+  var COURT_ACCENT = { 11: "#2a9d8f", 12: "#f06fb0", 13: "#f5c518" };
+  var COURT_CROWN = {
+    13: '<path d="M22 12 L22.6 4 L26.2 8 L30 2.4 L33.8 8 L37.4 4 L38 12 Z" fill="#f5c518" stroke="#222" stroke-width=".7" stroke-linejoin="round"/><rect x="22" y="10.6" width="16" height="2.6" fill="#e0a800" stroke="#222" stroke-width=".6"/><circle cx="30" cy="5.6" r="1" fill="#d7263d"/>',
+    12: '<path d="M22 12 C21.5 7 23 3.5 25 3 C26 5 27.5 6 30 2.2 C32.5 6 34 5 35 3 C37 3.5 38.5 7 38 12 Z" fill="#f5c518" stroke="#222" stroke-width=".7" stroke-linejoin="round"/><rect x="22" y="10.6" width="16" height="2.6" fill="#e0a800" stroke="#222" stroke-width=".6"/><circle cx="30" cy="6.2" r="1.3" fill="#f06fb0" stroke="#a0185f" stroke-width=".4"/>',
+    11: '<path d="M22 12 C22 5 26 2.5 30 2.5 C34 2.5 38 5 38 12 Z" fill="#2a9d8f" stroke="#222" stroke-width=".7" stroke-linejoin="round"/><rect x="21.5" y="10.6" width="17" height="2.4" rx="1" fill="#1f7a6f" stroke="#222" stroke-width=".6"/><path d="M34 5 C41 -1 46 3 44 8 C41 4 38 5 34 5 Z" fill="#e63946" stroke="#222" stroke-width=".5" stroke-linejoin="round"/>'
+  };
+  var COURT_PROP = {
+    13: '<path d="M52 8 L52 42" stroke="#222" stroke-width="1.8"/><circle cx="52" cy="7" r="3.2" fill="#f5c518" stroke="#222" stroke-width=".7"/>',
+    12: '<path d="M52 14 L52 42" stroke="#2d7a3a" stroke-width="1.6"/><circle cx="52" cy="12" r="3" fill="#f06fb0" stroke="#a0185f" stroke-width=".6"/><circle cx="52" cy="12" r="1" fill="#ffe14d"/>',
+    11: '<path d="M52 10 L52 42" stroke="#222" stroke-width="1.6"/><path d="M52 4 L56 12 L48 12 Z" fill="#c9ced6" stroke="#222" stroke-width=".7" stroke-linejoin="round"/>'
+  };
+  var COURT_CACHE = {};
+  function courtHalf(S, r, sym) {
+    var A = COURT_ACCENT[r];
+    return '<path d="M2 60 L5 38 Q30 30 55 38 L58 60 Z" fill="' + S + '" stroke="#222" stroke-width=".7"/>' +
+      '<path d="M2 60 L5 38 L17 41 L13 60 Z M58 60 L55 38 L43 41 L47 60 Z" fill="' + A + '" stroke="#222" stroke-width=".7"/>' +
+      '<path d="M4 48 L15.5 50 M3.2 54 L14.4 55.4 M56 48 L44.5 50 M56.8 54 L45.6 55.4" stroke="#222" stroke-width="1.3"/>' +
+      '<path d="M13 60 L17 41 Q30 46 43 41 L47 60 Z" fill="#fff" stroke="#222" stroke-width=".7"/>' +
+      '<path d="M30 46.5 L34.5 52.5 L30 58.5 L25.5 52.5 Z" fill="' + S + '" stroke="#222" stroke-width=".5"/><circle cx="30" cy="52.5" r="1.4" fill="' + A + '"/>' +
+      '<ellipse cx="30" cy="35" rx="13" ry="3.6" fill="' + A + '" stroke="#222" stroke-width=".7"/>' +
+      '<image href="' + PINTAS_HEAD + '" x="13" y="2" width="34" height="34.2"/>' +
+      COURT_CROWN[r] + COURT_PROP[r];
+  }
+  function courtSVG(r, s) {
+    var k = r + "_" + s;
+    if (COURT_CACHE[k]) return COURT_CACHE[k];
+    var S = red(s) ? "#c4163f" : "#1b2a4a", top = courtHalf(S, r, SUITS[s]);
+    return COURT_CACHE[k] = '<svg viewBox="0 0 60 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x=".4" y=".4" width="59.2" height="119.2" rx="2" fill="#fffbea" stroke="#222" stroke-width=".8"/>' +
+      top + '<g transform="rotate(180 30 60)">' + top + '</g><path d="M0.4 60 H59.6" stroke="#222" stroke-width=".8"/></svg>';
+  }
+  function cardEl(c, top, kind, i, idx) {
+    var d = el("sol-card " + (c.up ? "is-up " + (red(c.s) ? "is-red" : "is-blk") : "is-down"));
+    d.style.top = top + "px";
+    d.dataset.idx = idx;
+    if (c.up) {
+      d.setAttribute("role", "img");
+      d.setAttribute("aria-label", RANK_NAMES[c.r - 1] + " of " + SUIT_NAMES[c.s]);
+      var tl = el("tl", "span"), br = el("br", "span"), mid = el("mid", "span");
+      tl.innerHTML = RANKS[c.r - 1] + "<br>" + SUITS[c.s]; br.innerHTML = RANKS[c.r - 1] + "<br>" + SUITS[c.s];
+      if (c.r >= 11) { d.classList.add("is-court"); mid.innerHTML = courtSVG(c.r, c.s); }
+      else mid.textContent = SUITS[c.s];
+      d.append(tl, br, mid);
+    } else d.setAttribute("aria-hidden", "true");
+    return d;
+  }
+  function measure() {
+    var w = board.clientWidth - 20;
+    if (w <= 0) return false;
+    gap = Math.max(4, Math.round(w * 0.014));
+    cw = Math.max(34, Math.floor((w - gap * 6) / 7));
+    board.style.setProperty("--cw", cw + "px");
+    board.style.setProperty("--gap", gap + "px");
+    return true;
+  }
+  function render() {
+    if (win.hidden || !measure()) { updateStat(); return; }
+    if (drag && drag.on) return;
+    var down = Math.round(cw * 0.18), up = Math.round(cw * 0.36), i, k;
+    [piles.stock, piles.waste].concat(piles.found, piles.tab).forEach(function (pl) { pl.classList.remove("is-hint", "is-hint-dest"); }); // the piles themselves are kept between redraws
+    piles.stock.textContent = ""; piles.waste.textContent = "";
+    if (st.stock.length) {
+      piles.stock.appendChild(cardEl({ up: false }, 0));
+      var cnt = el("sol-count"); cnt.textContent = st.stock.length; piles.stock.appendChild(cnt);
+      piles.stock.style.borderColor = "transparent";
+    } else piles.stock.style.borderColor = "";
+    if (st.waste.length) {
+      var wi = st.waste.length - 1;
+      var wc = cardEl(st.waste[wi], 0); wc.dataset.idx = wi; piles.waste.appendChild(wc); piles.waste.style.borderColor = "transparent";
+    } else piles.waste.style.borderColor = "";
+    for (i = 0; i < 4; i++) {
+      var f = st.found[i], fp = piles.found[i]; fp.textContent = "";
+      if (f.length) { var fc = cardEl(f[f.length - 1], 0); fc.dataset.idx = f.length - 1; fp.appendChild(fc); fp.style.borderColor = "transparent"; fp.classList.add("has-cards"); }
+      else { fp.style.borderColor = ""; fp.classList.remove("has-cards"); }
+    }
+    for (i = 0; i < 7; i++) {
+      var tp = piles.tab[i], pile = st.tab[i], y = 0; tp.textContent = "";
+      for (k = 0; k < pile.length; k++) {
+        tp.appendChild(cardEl(pile[k], y, "tab", i, k));
+        y += pile[k].up ? up : down;
+      }
+      var h = pile.length ? y - (pile[pile.length - 1].up ? up : down) + Math.round(cw * 1.4) : Math.round(cw * 1.4);
+      tp.style.height = h + "px";
+      tp.style.borderColor = pile.length ? "transparent" : "";
+    }
+    updateStat(); updateAuto(); updateStuck();
+  }
+
+  // ---------- pointer interaction: drag a card (or a run of cards), or tap to auto-move ----------
+  var drag = null, lastTap = null;
+  board.addEventListener("mousedown", function (e) { if (e.target.closest(".sol-card")) e.preventDefault(); }); // no text selection / native drag while dragging cards
+  board.addEventListener("dragstart", function (e) { e.preventDefault(); });
+  board.addEventListener("selectstart", function (e) { e.preventDefault(); });
+  board.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0 || autoOn || won) return;
+    var c = e.target.closest(".sol-card.is-up");
+    if (!c) return;
+    var pile = c.parentNode, kind = pile.dataset.kind, i = +pile.dataset.i || 0, idx = +c.dataset.idx;
+    drag = { src: { kind: kind, i: i, idx: idx }, el: c, sx: e.clientX, sy: e.clientY, on: false, ghost: null, id: e.pointerId };
+    var r = c.getBoundingClientRect(); drag.ox = e.clientX - r.left; drag.oy = e.clientY - r.top;
+    try { board.setPointerCapture(e.pointerId); } catch (err) {}
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onCancel);
+  });
+  function startDrag() {
+    var d = drag, cards = Array.prototype.slice.call(d.el.parentNode.children).filter(function (x) { return x.classList.contains("sol-card") && +x.dataset.idx >= +d.el.dataset.idx; });
+    var g = el("sol-drag"); g.style.setProperty("--cw", cw + "px"); g.style.width = cw + "px";
+    var baseTop = d.el.offsetTop;
+    cards.forEach(function (x) { var cl = x.cloneNode(true); cl.style.top = (x.offsetTop - baseTop) + "px"; g.appendChild(cl); x.classList.add("is-lift"); });
+    win.appendChild(g); d.ghost = g; d.cards = cards; d.on = true;
+    win.classList.add("is-dragging"); document.documentElement.classList.add("sol-grabbing");
+  }
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 4) return;
+      startDrag();
+    }
+    drag.ghost.style.transform = "translate(" + (e.clientX - drag.ox) + "px," + (e.clientY - drag.oy) + "px)";
+  }
+  function endDrag() {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onCancel);
+    try { if (drag && board.hasPointerCapture(drag.id)) board.releasePointerCapture(drag.id); } catch (err) {}
+    win.classList.remove("is-dragging"); document.documentElement.classList.remove("sol-grabbing");
+    if (drag && drag.ghost) drag.ghost.remove();
+  }
+  function onCancel() { var d = drag; endDrag(); drag = null; if (d && d.on) render(); }
+  function onUp(e) {
+    var d = drag; endDrag(); drag = null;
+    if (!d) return;
+    if (!d.on) { // a tap
+      var src = d.src;
+      if (src.kind === "waste" && src.idx !== st.waste.length - 1) return;
+      if (src.kind === "found" && src.idx !== st.found[src.i].length - 1) return;
+      var now = Date.now(), id = src.kind + src.i + ":" + src.idx;
+      if (lastTap && lastTap.id === id && now - lastTap.t < 400) { lastTap = null; toFoundation(src); }
+      else lastTap = { id: id, t: now };
+      return;
+    }
+    var cards = cardsFrom(d.src);
+    var gx = e.clientX - d.ox, gy = e.clientY - d.oy, ch = cw * 1.4, best = null, bestScore = 0;
+    var cands = [];
+    piles.found.forEach(function (p, i) { cands.push({ p: p, t: { kind: "found", i: i } }); });
+    piles.tab.forEach(function (p, i) { cands.push({ p: p, t: { kind: "tab", i: i } }); });
+    cands.forEach(function (c) {
+      if (!legal(d.src, c.t, cards)) return;
+      var r = c.p.getBoundingClientRect();
+      var bottom = c.t.kind === "tab" ? r.bottom + ch * 0.6 : r.bottom; // a little slack below a column
+      var ow = Math.min(gx + cw, r.right) - Math.max(gx, r.left), oh = Math.min(gy + ch, bottom) - Math.max(gy, r.top);
+      var score = ow > 0 && oh > 0 ? ow * oh / (cw * ch) : 0;
+      var inside = e.clientX >= r.left - gap / 2 && e.clientX <= r.right + gap / 2 && e.clientY >= r.top && e.clientY <= bottom;
+      if (inside) score += 0.5; // the pointer itself is over this pile
+      if (score > 0.06 && score > bestScore) { bestScore = score; best = c.t; }
+    });
+    if (best) doMove(d.src, best); else render();
+  }
+
+  // ---------- window: open / close / minimize / drag ----------
+  var canDrag = window.matchMedia("(min-width: 761px) and (pointer: fine)");
+  function place() {
+    var w = win.offsetWidth || 640;
+    var l = Math.max(8, Math.round((window.innerWidth - w) / 2));
+    win.style.left = l + "px"; win.style.top = "56px";
+    placed = true;
+  }
+  function clampWin() {
+    var r = win.getBoundingClientRect();
+    var l = Math.min(Math.max(r.left, 80 - r.width), window.innerWidth - 80), t = Math.min(Math.max(r.top, 0), window.innerHeight - 40);
+    win.style.left = Math.round(l) + "px"; win.style.top = Math.round(t) + "px";
+  }
+  function front() { win.style.zIndex = ++zSol > 8400 ? (zSol = 8001) : zSol; }
+  function setTask(on, pressed) {
+    if (!on) { if (task) { task.remove(); task = null; } return; }
+    if (!task && tasksEl) {
+      task = document.createElement("button"); task.type = "button"; task.className = "task"; task.textContent = "solitaire.exe";
+      task.addEventListener("click", function () { if (win.hidden) openSol(); else minimizeSol(); });
+      tasksEl.appendChild(task);
+    }
+    if (task) { task.setAttribute("aria-pressed", String(pressed)); task.classList.toggle("is-min", !pressed); }
+  }
+  function openSol() {
+    if (!st) newGame();
+    var wasHidden = win.hidden;
+    win.hidden = false;
+    if (!placed) place(); else if (wasHidden && canDrag.matches) clampWin();
+    front(); setTask(true, true);
+    render(); resumeTimer();
+    var f = btnNew; if (f && wasHidden) f.focus({ preventScroll: true });
+  }
+  function minimizeSol() { win.hidden = true; pauseTimer(); setTask(true, false); }
+  function closeSol() { win.hidden = true; pauseTimer(); setTask(false); }
+  document.getElementById("solMin").addEventListener("click", minimizeSol);
+  document.getElementById("solClose").addEventListener("click", closeSol);
+  win.addEventListener("pointerdown", front, true);
+  win.addEventListener("keydown", function (e) { if (e.key === "Escape" && !drag) closeSol(); });
+  bar.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button") || e.button !== 0 || !canDrag.matches) return;
+    var r = win.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    win.classList.add("is-dragging"); e.preventDefault();
+    function mv(ev) { win.style.left = Math.round(Math.min(Math.max(ev.clientX - ox, 80 - r.width), window.innerWidth - 80)) + "px"; win.style.top = Math.round(Math.min(Math.max(ev.clientY - oy, 0), window.innerHeight - 40)) + "px"; }
+    function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); win.classList.remove("is-dragging"); }
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
+  // buttons
+  var sureTimer = null;
+  btnNew.addEventListener("click", function () {
+    if (!moves || won || btnNew.dataset.sure) { clearTimeout(sureTimer); delete btnNew.dataset.sure; btnNew.textContent = "New game"; newGame(); return; }
+    btnNew.dataset.sure = "1"; btnNew.textContent = "Sure? Click again";
+    sureTimer = setTimeout(function () { delete btnNew.dataset.sure; btnNew.textContent = "New game"; }, 2500);
+  });
+  btnUndo.addEventListener("click", undo);
+  document.getElementById("solHint").addEventListener("click", showHint);
+  btnAuto.addEventListener("click", autoFinish);
+  btnAgain.addEventListener("click", newGame);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) pauseTimer(); else if (!win.hidden) resumeTimer(); });
+  if ("ResizeObserver" in window) { var raf = 0, ro = new ResizeObserver(function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(function () { if (!win.hidden && st) render(); }); }); ro.observe(board); }
+  window.addEventListener("resize", function () { if (!win.hidden && canDrag.matches && placed) clampWin(); });
+
+  buildBoard();
+  window.openSolitaire = openSol;
+})();
+
 // Fake desktop: draggable / minimizable windows, taskbar and Start menu
 (function () {
   const els = Array.from(document.querySelectorAll(".window"));
@@ -1646,6 +2308,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     };
     add("sm-head", "Programs");
     W.forEach((w) => item(w.title, w.state === "closed" ? "in Recycle Bin" : w.state === "min" ? "minimized" : "", () => openWin(w, { scroll: true })));
+    add("sm-sep");
+    item("\u2660 Solitaire", "game", () => { if (window.openSolitaire) window.openSolitaire(); });
     add("sm-sep");
     item("Show desktop", "", showDesktop);
     item("Tidy up windows", "", tidy);
