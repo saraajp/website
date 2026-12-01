@@ -827,6 +827,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 @keyframes pet-glow { 0%, 100% { opacity: 1; } 47% { opacity: .93; } 50% { opacity: .82; } 53% { opacity: .96; } }
 @media (prefers-reduced-motion: reduce) { .pet-wrap.is-glow { animation: none; } }
 .wear-item.is-fixed { pointer-events: none; cursor: default; }
+.wear-item[data-id="eyes"] { transition: opacity .12s; }
+.pet-stage.happy .wear-item[data-id="eyes"] { opacity: 0; }   /* odd eyes close with the real eyes while being petted */
 .wear.petted { animation: squish .6s ease-out; }
 .wear-item { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 10px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
 .wear-item svg { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
@@ -1213,6 +1215,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     </div>
     <div class="wd-foot">
       <button type="button" class="sol-btn" id="wdShow">&#128049; Show Pintas</button>
+      <button type="button" class="sol-btn" id="wdRandom">&#127922; Random outfit</button>
+      <button type="button" class="sol-btn" id="wdPhoto">&#128248; Take photo</button>
       <button type="button" class="sol-btn" id="wdClear">Undress all</button>
     </div>
   </div>
@@ -2536,6 +2540,55 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   });
   document.getElementById("wdClear").addEventListener("click", function () { outfit = []; glow = false; sel = null; render(); save(); hint("Pintas is back in his birthday suit."); });
   document.getElementById("wdShow").addEventListener("click", showPintas);
+  // random outfit
+  document.getElementById("wdRandom").addEventListener("click", function () {
+    var pool = ITEMS.filter(function (d) { return !d.filter && !d.fixed; });
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    var n = 2 + Math.floor(Math.random() * 3);
+    outfit = pool.slice(0, n).map(function (d) { return { id: d.id, x: d.x, y: d.y, s: 1, r: d.r }; });
+    var eyes = byId.eyes; if (eyes && Math.random() < 0.4) outfit.push({ id: "eyes", x: eyes.x, y: eyes.y, s: 1, r: 0 });
+    glow = Math.random() < 0.15; sel = null;
+    render(); save(); showPintas(); hint("Random outfit! Pintas approves.");
+  });
+  // photo: draw Pintas + outfit onto a canvas and download it as a PNG
+  document.getElementById("wdPhoto").addEventListener("click", function () {
+    var cat = document.querySelector("#catBtn img"), ww = wrap.offsetWidth, wh = wrap.offsetHeight;
+    if (!cat || !cat.naturalWidth || !ww) return;
+    var k = cat.naturalWidth / ww, items = [], minX = 0, minY = 0, maxX = cat.naturalWidth, maxY = cat.naturalHeight;
+    outfit.forEach(function (o) {
+      var d = byId[o.id], img = wear.querySelector('[data-id="' + o.id + '"] img');
+      if (!d || !img || !img.naturalWidth) return;
+      var w = ww * d.w * o.s / 100 * k, h = w * img.naturalHeight / img.naturalWidth;
+      var cx = ww * o.x / 100 * k, cy = wh * o.y / 100 * k, a = o.r * Math.PI / 180;
+      var ex = Math.abs(w * Math.cos(a)) / 2 + Math.abs(h * Math.sin(a)) / 2, ey = Math.abs(w * Math.sin(a)) / 2 + Math.abs(h * Math.cos(a)) / 2;
+      minX = Math.min(minX, cx - ex); maxX = Math.max(maxX, cx + ex); minY = Math.min(minY, cy - ey); maxY = Math.max(maxY, cy + ey);
+      items.push({ img: img, cx: cx, cy: cy, w: w, h: h, a: a });
+    });
+    var pad = 60, cap = 70, W = Math.ceil(maxX - minX + pad * 2), H = Math.ceil(maxY - minY + pad * 2 + cap);
+    var fx = pad - minX, fy = pad - minY;
+    var scene = document.createElement("canvas"); scene.width = W; scene.height = H;
+    var s = scene.getContext("2d");
+    s.drawImage(cat, fx, fy, cat.naturalWidth, cat.naturalHeight);
+    items.forEach(function (it) {
+      s.save(); s.translate(fx + it.cx, fy + it.cy); s.rotate(it.a);
+      s.shadowColor = "rgba(0,0,0,.3)"; s.shadowBlur = 8; s.shadowOffsetY = 3;
+      s.drawImage(it.img, -it.w / 2, -it.h / 2, it.w, it.h); s.restore();
+    });
+    var out = document.createElement("canvas"); out.width = W; out.height = H;
+    var c = out.getContext("2d"), g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#bfe6ff"); g.addColorStop(1, "#ffd6ec"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (glow && "filter" in c) { c.fillStyle = "#04140a"; c.fillRect(0, 0, W, H); c.filter = "grayscale(1) contrast(1.45) brightness(.72) sepia(1) hue-rotate(74deg) saturate(1.5) drop-shadow(0 0 10px rgba(70,220,120,.6))"; }
+    c.drawImage(scene, 0, 0); c.filter = "none";
+    c.fillStyle = glow ? "#8dffb4" : "#3a4a73"; c.font = "bold 34px Arial, sans-serif"; c.textAlign = "center";
+    c.fillText("Pintas ♥ Sara’s WebCave", W / 2, H - 26);
+    out.toBlob(function (blob) {
+      if (!blob) return;
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "pintas-outfit.png";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      hint("Photo saved! Check your downloads.");
+    }, "image/png");
+  });
+
   btn.addEventListener("click", function () {                    // squish the outfit along with the cat
     if (reduce) return;
     wear.classList.remove("petted"); void wear.offsetWidth; wear.classList.add("petted");
