@@ -843,6 +843,21 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 @keyframes wd-prop { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.18); } }
 @media (prefers-reduced-motion: reduce) { .wd-prop { animation: none; } }
 .wardrobe { width: min(340px, calc(100vw - 16px)); }
+/* Paint */
+.paint { width: min(540px, calc(100vw - 16px)); }
+.pt-body { padding: 8px 10px 10px; overflow: auto; }
+.pt-tools, .pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pt-tool { min-width: 34px; padding: 4px 8px; font-size: 15px; line-height: 1.1; }
+.pt-tool[aria-pressed="true"] { background: linear-gradient(180deg, #bfe6ff, #7cc4f4); border-color: var(--sky-deep); box-shadow: inset 0 1px 3px rgba(0,0,0,.25); }
+.pt-size { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: bold; margin-left: auto; }
+.pt-size input { width: 90px; }
+.pt-palette { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin-bottom: 8px; }
+.pt-sw { aspect-ratio: 1; min-width: 0; padding: 0; border: 2px solid #fff; border-radius: 5px; box-shadow: 0 0 0 1px #6c7f9c; cursor: pointer; }
+.pt-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--pink-deep); transform: scale(1.12); }
+.pt-canvas-wrap { border: 2px inset #9fb0c9; border-radius: 4px; background: #fff; line-height: 0; }
+.pt-canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.pt-msg { margin: 6px 0 0; font-size: 12px; min-height: 1.4em; }
+@media (max-width: 760px) { .sol.paint { top: auto !important; bottom: 56px; max-height: 70vh; } .pt-palette { grid-template-columns: repeat(8, 1fr); } .pt-size { margin-left: 0; } }
 .wd-body { padding: 8px 10px 10px; overflow: auto; }
 .wd-hint { margin: 0 0 8px; min-height: 2.6em; font-size: 12px; line-height: 1.3; }
 .wd-shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -1198,6 +1213,31 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   </div>
   <div class="mine-msgrow"><span class="sol-msg" id="mineMsg" role="status" hidden></span></div>
   <div class="mine-board" id="mineBoard" role="grid" aria-label="Minefield"></div>
+</div>
+
+<div class="sol paint" id="paint" role="dialog" aria-label="Paint" hidden>
+  <div class="titlebar" id="ptBar"><span>paint.exe</span><span class="wbtns"><button type="button" class="wb" id="ptMin" aria-label="Minimize Paint" title="Minimize">_</button><button type="button" class="wb wb-close" id="ptClose" aria-label="Close Paint" title="Close">&times;</button></span></div>
+  <div class="pt-body">
+    <div class="pt-tools" id="ptTools" role="toolbar" aria-label="Tools">
+      <button type="button" class="sol-btn pt-tool" data-tool="pencil" title="Pencil" aria-label="Pencil" aria-pressed="true">&#9999;&#65039;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="spray" title="Spray" aria-label="Spray" aria-pressed="false">&#128167;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="eraser" title="Eraser" aria-label="Eraser" aria-pressed="false">&#129529;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="fill" title="Fill" aria-label="Fill" aria-pressed="false">&#129699;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="line" title="Line" aria-label="Line" aria-pressed="false">&#9585;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="rect" title="Rectangle" aria-label="Rectangle" aria-pressed="false">&#9645;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="circle" title="Circle" aria-label="Circle" aria-pressed="false">&#9711;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="paw" title="Paw stamp" aria-label="Paw stamp" aria-pressed="false">&#128062;</button>
+      <label class="pt-size">Size <input type="range" id="ptSize" min="1" max="40" value="6" aria-label="Brush size"></label>
+    </div>
+    <div class="pt-palette" id="ptPalette" aria-label="Colours"></div>
+    <div class="pt-canvas-wrap"><canvas class="pt-canvas" id="ptCanvas" width="640" height="400" aria-label="Drawing canvas"></canvas></div>
+    <div class="pt-row" style="margin:8px 0 0">
+      <button type="button" class="sol-btn" id="ptUndo">&#8630; Undo</button>
+      <button type="button" class="sol-btn" id="ptClear">&#128465;&#65039; Clear</button>
+      <button type="button" class="sol-btn" id="ptSave">&#128190; Save PNG</button>
+    </div>
+    <p class="pt-msg" id="ptMsg" role="status">Draw something for Pintas!</p>
+  </div>
 </div>
 
 <div class="sol wardrobe" id="wardrobe" role="dialog" aria-label="Wardrobe" hidden>
@@ -2641,6 +2681,145 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   window.openWardrobe = openWd;
 })();
 
+// Paint: a tiny drawing window
+(function () {
+  var win = document.getElementById("paint"), cv = document.getElementById("ptCanvas");
+  if (!win || !cv) return;
+  var ctx = cv.getContext("2d", { willReadFrequently: true });
+  var bar = document.getElementById("ptBar"), tasksEl = document.getElementById("tasks"), msg = document.getElementById("ptMsg");
+  var canDrag = window.matchMedia("(min-width: 761px) and (pointer: fine)");
+  var COLORS = ["#000000","#555b6b","#9aa3b5","#ffffff","#e53935","#ff7043","#ffb300","#ffee58","#7cb342","#2e7d32","#26c6da","#1e88e5","#3949ab","#8e24aa","#ff4fa3","#8d5a3b"];
+  var tool = "pencil", color = COLORS[0], size = 6, placed = false, task = null;
+  var hist = [], drawing = false, start = null, last = null, snap = null, sprayT = 0;
+  function say(t) { msg.textContent = t; }
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+  try { var saved = localStorage.getItem("pintasPaint"); if (saved) { var im = new Image(); im.onload = function () { ctx.drawImage(im, 0, 0, cv.width, cv.height); }; im.src = saved; } } catch (e) {}
+  function persist() { try { localStorage.setItem("pintasPaint", cv.toDataURL("image/png")); } catch (e) {} }
+  function pushHist() { try { hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (hist.length > 25) hist.shift(); } catch (e) {} }
+
+  // palette + tools
+  var pal = document.getElementById("ptPalette");
+  COLORS.forEach(function (c, i) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "pt-sw"; b.style.background = c; b.title = c; b.setAttribute("aria-label", "Colour " + c);
+    b.setAttribute("aria-pressed", String(i === 0));
+    b.addEventListener("click", function () { color = c; if (tool === "eraser") setTool("pencil"); Array.prototype.forEach.call(pal.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); }); });
+    pal.appendChild(b);
+  });
+  function setTool(t) { tool = t; Array.prototype.forEach.call(document.querySelectorAll("#ptTools .pt-tool"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.tool === t)); }); }
+  document.getElementById("ptTools").addEventListener("click", function (e) { var b = e.target.closest(".pt-tool"); if (b) setTool(b.dataset.tool); });
+  document.getElementById("ptSize").addEventListener("input", function (e) { size = +e.target.value; });
+
+  function pos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+  function stroke(a, b) {
+    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = size;
+    ctx.strokeStyle = tool === "eraser" ? "#ffffff" : color;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  function spray(p) {
+    ctx.fillStyle = color; var r = size * 1.6;
+    for (var i = 0; i < 14; i++) { var a = Math.random() * 6.283, d = Math.random() * r; ctx.fillRect(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 1.6, 1.6); }
+  }
+  function paw(p) {
+    var s = Math.max(10, size * 2.2);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + s * .35, s * .55, s * .45, 0, 0, 6.283); ctx.fill();
+    [[-.6, -.2, .22], [-.22, -.6, .24], [.22, -.6, .24], [.6, -.2, .22]].forEach(function (t) { ctx.beginPath(); ctx.ellipse(p.x + t[0] * s, p.y + t[1] * s, t[2] * s, t[2] * s * 1.2, 0, 0, 6.283); ctx.fill(); });
+  }
+  function shape(a, b) {
+    ctx.putImageData(snap, 0, 0);
+    ctx.lineWidth = size; ctx.strokeStyle = color; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+    if (tool === "line") { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+    else if (tool === "rect") ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+    else ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, 6.283);
+    ctx.stroke();
+  }
+  function hex(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+  function fill(p) {
+    var w = cv.width, h = cv.height, img = ctx.getImageData(0, 0, w, h), d = img.data, x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+    if (x0 < 0 || y0 < 0 || x0 >= w || y0 >= h) return;
+    var i0 = (y0 * w + x0) * 4, t = [d[i0], d[i0 + 1], d[i0 + 2]], c = hex(color), tol = 40;
+    if (Math.abs(t[0] - c[0]) + Math.abs(t[1] - c[1]) + Math.abs(t[2] - c[2]) < 6) return;
+    function ok(i) { return Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) <= tol; }
+    var stack = [[x0, y0]];
+    while (stack.length) {
+      var s = stack.pop(), x = s[0], y = s[1];
+      while (x >= 0 && ok((y * w + x) * 4)) x--;
+      x++; var up = false, dn = false;
+      while (x < w && ok((y * w + x) * 4)) {
+        var i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+        if (y > 0) { var o = ok(((y - 1) * w + x) * 4); if (o && !up) { stack.push([x, y - 1]); up = true; } else if (!o) up = false; }
+        if (y < h - 1) { var o2 = ok(((y + 1) * w + x) * 4); if (o2 && !dn) { stack.push([x, y + 1]); dn = true; } else if (!o2) dn = false; }
+        x++;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  cv.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    e.preventDefault(); var p = pos(e); pushHist();
+    if (tool === "fill") { fill(p); persist(); return; }
+    drawing = true; start = last = p; cv.setPointerCapture(e.pointerId);
+    if (tool === "pencil" || tool === "eraser") { stroke(p, { x: p.x + .01, y: p.y }); }
+    else if (tool === "spray") { spray(p); sprayT = setInterval(function () { if (last) spray(last); }, 30); }
+    else if (tool === "paw") { paw(p); drawing = false; persist(); }
+    else snap = ctx.getImageData(0, 0, cv.width, cv.height);
+  });
+  cv.addEventListener("pointermove", function (e) {
+    if (!drawing) return; var p = pos(e);
+    if (tool === "pencil" || tool === "eraser") stroke(last, p);
+    else if (tool === "spray") spray(p);
+    else shape(start, p);
+    last = p;
+  });
+  function end() { if (!drawing) return; drawing = false; clearInterval(sprayT); last = null; persist(); }
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+
+  document.getElementById("ptUndo").addEventListener("click", function () { var h = hist.pop(); if (h) { ctx.putImageData(h, 0, 0); persist(); say("Undone."); } else say("Nothing to undo."); });
+  document.getElementById("ptClear").addEventListener("click", function () { pushHist(); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); persist(); say("Fresh canvas!"); });
+  document.getElementById("ptSave").addEventListener("click", function () {
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "my-drawing.png";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); say("Saved! Check your downloads.");
+    }, "image/png");
+  });
+
+  // ----- window plumbing (same as the other windows) -----
+  function place() { var w = win.offsetWidth || 540; win.style.left = Math.max(8, Math.round((window.innerWidth - w) / 2)) + "px"; win.style.top = "70px"; placed = true; }
+  function clampWin() {
+    var r = win.getBoundingClientRect();
+    win.style.left = Math.round(Math.min(Math.max(r.left, 80 - r.width), window.innerWidth - 80)) + "px";
+    win.style.top = Math.round(Math.min(Math.max(r.top, 0), window.innerHeight - 40)) + "px";
+  }
+  function front() { window.__gz = (window.__gz || 8000) + 1; if (window.__gz > 8400) window.__gz = 8001; win.style.zIndex = window.__gz; }
+  function setTask(on, pressed) {
+    if (!on) { if (task) { task.remove(); task = null; } return; }
+    if (!task && tasksEl) {
+      task = document.createElement("button"); task.type = "button"; task.className = "task"; task.textContent = "paint.exe";
+      task.addEventListener("click", function () { if (win.hidden) openPaint(); else minimize(); });
+      tasksEl.appendChild(task);
+    }
+    if (task) { task.setAttribute("aria-pressed", String(pressed)); task.classList.toggle("is-min", !pressed); }
+  }
+  function openPaint() { var was = win.hidden; win.hidden = false; if (!placed) place(); else if (was && canDrag.matches) clampWin(); front(); setTask(true, true); }
+  function minimize() { win.hidden = true; setTask(true, false); }
+  function closeIt() { win.hidden = true; setTask(false); }
+  document.getElementById("ptMin").addEventListener("click", minimize);
+  document.getElementById("ptClose").addEventListener("click", closeIt);
+  win.addEventListener("pointerdown", front, true);
+  win.addEventListener("keydown", function (e) { if (e.key === "Escape") closeIt(); });
+  bar.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button") || e.button !== 0 || !canDrag.matches) return;
+    var r = win.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    e.preventDefault();
+    function mv(ev) { win.style.left = Math.round(Math.min(Math.max(ev.clientX - ox, 80 - r.width), window.innerWidth - 80)) + "px"; win.style.top = Math.round(Math.min(Math.max(ev.clientY - oy, 0), window.innerHeight - 40)) + "px"; }
+    function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); }
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
+  window.addEventListener("resize", function () { if (!win.hidden && canDrag.matches && placed) clampWin(); });
+  window.openPaint = openPaint;
+})();
+
 // Fake desktop: draggable / minimizable windows, taskbar and Start menu
 (function () {
   const els = Array.from(document.querySelectorAll(".window"));
@@ -2886,6 +3065,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     add("sm-sep");
     item("\u2660 Solitaire", "game", () => { if (window.openSolitaire) window.openSolitaire(); });
     item("\uD83D\uDC31 Minesweeper", "game", () => { if (window.openMinesweeper) window.openMinesweeper(); });
+    item("\uD83C\uDFA8 Paint", "draw", () => { if (window.openPaint) window.openPaint(); });
     item("\uD83D\uDC57 Wardrobe", "dress Pintas", () => { if (window.openWardrobe) window.openWardrobe(); });
     add("sm-sep");
     item("Show desktop", "", showDesktop);
