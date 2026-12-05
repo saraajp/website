@@ -1221,7 +1221,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
     <div class="pt-tools" id="ptTools" role="toolbar" aria-label="Tools">
       <button type="button" class="sol-btn pt-tool" data-tool="pencil" title="Pencil" aria-label="Pencil" aria-pressed="true">&#9999;&#65039;</button>
       <button type="button" class="sol-btn pt-tool" data-tool="spray" title="Spray" aria-label="Spray" aria-pressed="false">&#128167;</button>
-      <button type="button" class="sol-btn pt-tool" data-tool="eraser" title="Eraser" aria-label="Eraser" aria-pressed="false">&#129529;</button>
+      <button type="button" class="sol-btn pt-tool" data-tool="eraser" title="Eraser" aria-label="Eraser" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="display:block"><g transform="rotate(-35 12 12)"><rect x="2" y="7.5" width="20" height="9" rx="2" fill="#ff8fb8" stroke="#7a3550" stroke-width="1.5"/><rect x="2" y="7.5" width="7" height="9" rx="2" fill="#4a7bd0" stroke="#7a3550" stroke-width="1.5"/></g></svg></button>
       <button type="button" class="sol-btn pt-tool" data-tool="fill" title="Fill" aria-label="Fill" aria-pressed="false">&#129699;</button>
       <button type="button" class="sol-btn pt-tool" data-tool="line" title="Line" aria-label="Line" aria-pressed="false">&#9585;</button>
       <button type="button" class="sol-btn pt-tool" data-tool="rect" title="Rectangle" aria-label="Rectangle" aria-pressed="false">&#9645;</button>
@@ -2774,7 +2774,13 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
   function end() { if (!drawing) return; drawing = false; clearInterval(sprayT); last = null; persist(); }
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
 
-  document.getElementById("ptUndo").addEventListener("click", function () { var h = hist.pop(); if (h) { ctx.putImageData(h, 0, 0); persist(); say("Undone."); } else say("Nothing to undo."); });
+  function undo() { var h = hist.pop(); if (h) { ctx.putImageData(h, 0, 0); persist(); say("Undone."); } else say("Nothing to undo."); }
+  document.getElementById("ptUndo").addEventListener("click", undo);
+  document.addEventListener("keydown", function (e) {      // Ctrl+Z / Cmd+Z
+    if (win.hidden || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key || "").toLowerCase() !== "z") return;
+    var t = e.target; if (t && t.closest && !win.contains(t) && t.closest("input, textarea, select, [contenteditable]")) return;
+    e.preventDefault(); undo();
+  });
   document.getElementById("ptClear").addEventListener("click", function () { pushHist(); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); persist(); say("Fresh canvas!"); });
   document.getElementById("ptSave").addEventListener("click", function () {
     cv.toBlob(function (blob) {
